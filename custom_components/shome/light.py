@@ -17,7 +17,7 @@ from . import ShomeConfigEntry
 from .const import DEV_ALL_LIGHT, DEV_DIMMING, DEV_LIGHT, DEV_SENSITIVE_LIGHT
 from .coordinator import ShomeCoordinator
 from .entity import ShomeDeviceEntity
-from .helpers import device_name, inventory_by_id
+from .helpers import device_name, track_devices
 
 # type prefix (in inventory id / state.type) per dtype path
 _PREFIX = {DEV_LIGHT: "jm", DEV_DIMMING: "dm", DEV_SENSITIVE_LIGHT: "sjm", DEV_ALL_LIGHT: "alo"}
@@ -31,19 +31,16 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ShomeConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    inv = inventory_by_id(coordinator)
-    entities: list[LightEntity] = []
-    for dtype in (DEV_LIGHT, DEV_ALL_LIGHT):
-        for addr in coordinator.data.get("devices", {}).get(dtype, {}):
-            name = device_name(inv, _PREFIX[dtype], addr, f"조명 {addr}")
-            entities.append(ShomeOnOffLight(coordinator, dtype, addr, name))
-    for addr in coordinator.data.get("devices", {}).get(DEV_DIMMING, {}):
-        name = device_name(inv, "dm", addr, f"디밍 {addr}")
-        entities.append(ShomeDimmingLight(coordinator, DEV_DIMMING, addr, name))
-    for addr in coordinator.data.get("devices", {}).get(DEV_SENSITIVE_LIGHT, {}):
-        name = device_name(inv, "sjm", addr, f"감성조명 {addr}")
-        entities.append(ShomeSensitiveLight(coordinator, DEV_SENSITIVE_LIGHT, addr, name))
-    async_add_entities(entities)
+
+    def make(dtype: str, addr: str, inv: dict) -> LightEntity:
+        if dtype == DEV_DIMMING:
+            return ShomeDimmingLight(coordinator, dtype, addr, device_name(inv, "dm", addr, f"디밍 {addr}"))
+        if dtype == DEV_SENSITIVE_LIGHT:
+            return ShomeSensitiveLight(coordinator, dtype, addr, device_name(inv, "sjm", addr, f"감성조명 {addr}"))
+        return ShomeOnOffLight(coordinator, dtype, addr, device_name(inv, _PREFIX[dtype], addr, f"조명 {addr}"))
+
+    track_devices(entry, coordinator, async_add_entities,
+                  (DEV_LIGHT, DEV_ALL_LIGHT, DEV_DIMMING, DEV_SENSITIVE_LIGHT), make)
 
 
 class ShomeOnOffLight(ShomeDeviceEntity, LightEntity):

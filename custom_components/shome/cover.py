@@ -14,20 +14,16 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import ShomeConfigEntry
 from .const import DEV_CURTAIN
 from .entity import ShomeDeviceEntity
-from .helpers import device_name, inventory_by_id
+from .helpers import device_name, track_devices
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ShomeConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    inv = inventory_by_id(coordinator)
-    entities = [
-        ShomeCurtain(coordinator, DEV_CURTAIN, addr,
-                     device_name(inv, "ct", addr, f"커튼 {addr}"))
-        for addr in coordinator.data.get("devices", {}).get(DEV_CURTAIN, {})
-    ]
-    async_add_entities(entities)
+    track_devices(entry, coordinator, async_add_entities, (DEV_CURTAIN,),
+                  lambda dtype, addr, inv: ShomeCurtain(
+                      coordinator, dtype, addr, device_name(inv, "ct", addr, f"커튼 {addr}")))
 
 
 class ShomeCurtain(ShomeDeviceEntity, CoverEntity):

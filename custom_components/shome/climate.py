@@ -15,26 +15,23 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import ShomeConfigEntry
 from .const import DEV_AIRCON, DEV_BOILER_BL, DEV_BOILER_BR
 from .entity import ShomeDeviceEntity
-from .helpers import device_name, inventory_by_id
+from .helpers import device_name, track_devices
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ShomeConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    inv = inventory_by_id(coordinator)
-    entities: list[ClimateEntity] = []
-    devices = coordinator.data.get("devices", {})
-    for addr in devices.get(DEV_BOILER_BL, {}):
-        entities.append(ShomeBoilerBl(coordinator, DEV_BOILER_BL, addr,
-                                      device_name(inv, "bl", addr, f"난방 {addr}")))
-    for addr in devices.get(DEV_BOILER_BR, {}):
-        entities.append(ShomeBoilerBr(coordinator, DEV_BOILER_BR, addr,
-                                      device_name(inv, "br", addr, f"난방 {addr}")))
-    for addr in devices.get(DEV_AIRCON, {}):
-        entities.append(ShomeAircon(coordinator, DEV_AIRCON, addr,
-                                    device_name(inv, "ac", addr, f"냉방 {addr}")))
-    async_add_entities(entities)
+
+    def make(dtype: str, addr: str, inv: dict) -> ClimateEntity:
+        if dtype == DEV_BOILER_BL:
+            return ShomeBoilerBl(coordinator, dtype, addr, device_name(inv, "bl", addr, f"난방 {addr}"))
+        if dtype == DEV_BOILER_BR:
+            return ShomeBoilerBr(coordinator, dtype, addr, device_name(inv, "br", addr, f"난방 {addr}"))
+        return ShomeAircon(coordinator, dtype, addr, device_name(inv, "ac", addr, f"냉방 {addr}"))
+
+    track_devices(entry, coordinator, async_add_entities,
+                  (DEV_BOILER_BL, DEV_BOILER_BR, DEV_AIRCON), make)
 
 
 def _to_int(v: Any) -> float | None:

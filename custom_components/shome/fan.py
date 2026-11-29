@@ -15,7 +15,7 @@ from homeassistant.util.percentage import (
 from . import ShomeConfigEntry
 from .const import DEV_FAN
 from .entity import ShomeDeviceEntity
-from .helpers import device_name, inventory_by_id
+from .helpers import device_name, track_devices
 
 # flowRate: 1=3단(강), 2=2단(중), 3=1단(약)  -> low..high order
 FAN_SPEEDS = ["3", "2", "1"]
@@ -25,12 +25,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ShomeConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    inv = inventory_by_id(coordinator)
-    entities = [
-        ShomeFan(coordinator, DEV_FAN, addr, device_name(inv, "vf", addr, f"환기 {addr}"))
-        for addr in coordinator.data.get("devices", {}).get(DEV_FAN, {})
-    ]
-    async_add_entities(entities)
+    track_devices(entry, coordinator, async_add_entities, (DEV_FAN,),
+                  lambda dtype, addr, inv: ShomeFan(
+                      coordinator, dtype, addr, device_name(inv, "vf", addr, f"환기 {addr}")))
 
 
 class ShomeFan(ShomeDeviceEntity, FanEntity):

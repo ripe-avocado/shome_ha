@@ -13,19 +13,17 @@ from . import ShomeConfigEntry
 from .const import DEV_OUTSWITCH, DOMAIN
 from .coordinator import ShomeCoordinator
 from .entity import ShomeDeviceEntity
-from .helpers import device_name, inventory_by_id
+from .helpers import device_name, track_devices
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ShomeConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    inv = inventory_by_id(coordinator)
-    entities: list[SwitchEntity] = [
-        ShomeOutSwitch(coordinator, DEV_OUTSWITCH, addr,
-                       device_name(inv, "os", addr, f"퇴실스위치 {addr}"))
-        for addr in coordinator.data.get("devices", {}).get(DEV_OUTSWITCH, {})
-    ]
+    track_devices(entry, coordinator, async_add_entities, (DEV_OUTSWITCH,),
+                  lambda dtype, addr, inv: ShomeOutSwitch(
+                      coordinator, dtype, addr, device_name(inv, "os", addr, f"퇴실스위치 {addr}")))
+    entities: list[SwitchEntity] = []
     # 스마트콘센트/대기전력 (legacy 세대, 실험적) — thngModelTypeName에 '콘센트' 포함
     for dev in coordinator.data.get("legacy", []) or []:
         if not isinstance(dev, dict):

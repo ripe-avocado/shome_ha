@@ -116,12 +116,16 @@ class ShomeCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             scan_types = ALL_STATE_TYPES if full_scan else self.present_types
             # 병렬 조회 (#2): 월패드에 없는/미연결 기기는 응답이 4~10초씩 걸려,
             # 순차로 하면 첫 설정이 HA의 60초 제한을 넘겨 취소된다.
+            # 동시 3개로 제한 (#3): 한꺼번에 11개를 보내면 일부 단지 서버가 빈 목록을 돌려준다.
+            sem = asyncio.Semaphore(3)
+
             async def _fetch(dtype: str) -> Any:
-                try:
-                    return await self.api.get_all_state(dtype)
-                except ShomeConnectionError as err:
-                    _LOGGER.debug("all_state %s failed: %s", dtype, err)
-                    return None
+                async with sem:
+                    try:
+                        return await self.api.get_all_state(dtype)
+                    except ShomeConnectionError as err:
+                        _LOGGER.debug("all_state %s failed: %s", dtype, err)
+                        return None
 
             results = await asyncio.gather(*(_fetch(d) for d in scan_types))
             for dtype, res in zip(scan_types, results):
